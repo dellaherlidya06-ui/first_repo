@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MISI PECAHAN — Petualangan Detektif Matematika</title>
+<style>
+:root{--navy:#17324d;--blue:#246b9e;--pale:#eef6fb;--orange:#f2a541;--ink:#203040}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#eaf4fb,#f7fbff);color:var(--ink)}
+main{max-width:850px;margin:28px auto;padding:18px}.card{background:white;border-radius:18px;padding:24px;box-shadow:0 8px 28px #17324d18;margin-bottom:16px}
+h1{color:var(--navy);margin:0 0 8px}.muted{color:#617487}.tag{display:inline-block;background:#fff0d9;color:#81500a;padding:6px 10px;border-radius:20px;font-size:13px}
+label{display:block;font-weight:bold;margin:14px 0 6px}input,textarea{width:100%;padding:12px;border:1px solid #c8d5df;border-radius:10px;font:inherit}textarea{min-height:90px;resize:vertical}
+button{border:0;border-radius:10px;padding:12px 18px;background:var(--blue);color:white;font-weight:bold;cursor:pointer}button.secondary{background:#e8eff5;color:var(--navy)}button:disabled{opacity:.5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.hidden{display:none}.mission{border-left:5px solid var(--orange);padding-left:16px}.timer{font-weight:bold;color:#a45d00}
+footer{font-size:12px;color:#728294;text-align:center;padding:10px}
+</style></head>
+<body><main>
+<section class="card" id="intro">
+ <span class="tag">Matematika Kelas V • 30 menit</span>
+ <h1>MISI PECAHAN</h1><h3>Petualangan Detektif Matematika</h3>
+ <p> Selesaikan enam misi. Baca informasi, nilai pendapat, lalu periksa kebenaran jawaban. Tuliskan alasanmu dengan jelas.</p>
+ <label>Nama siswa</label><input id="nama" placeholder="Masukkan nama">
+ <label>Kelas</label><input id="kelas" placeholder="Contoh: V-A">
+ <p class="muted">Kerjakan secara mandiri. Waktu mulai dihitung saat kamu menekan tombol mulai.</p>
+ <button onclick="startGame()">Mulai Misi</button>
+</section>
+<section class="card hidden" id="game">
+ <div class="row"><span class="tag" id="stage">Misi 1 dari 6</span><span class="timer" id="timer">30:00</span></div>
+ <div class="mission"><h2 id="qtitle"></h2><p id="question"></p></div>
+ <label>Jawaban</label><input id="answer" placeholder="Tuliskan jawabanmu">
+ <label>Alasan / cara berpikir</label><textarea id="reason" placeholder="Jelaskan bagaimana kamu menentukan jawaban."></textarea>
+ <div class="row" style="margin-top:18px"><button class="secondary" id="prev" onclick="move(-1)">Sebelumnya</button><button id="next" onclick="move(1)">Misi berikutnya</button></div>
+ <p class="muted" id="savehint">Jawaban tersimpan sementara di perangkat ini.</p>
+</section>
+<section class="card hidden" id="done">
+ <h2>Misi selesai</h2><p id="summary"></p>
+ <p>Tekan kirim untuk mengirim jawaban ke Google Sheets. Pastikan perangkat terhubung ke internet.</p>
+ <button onclick="submitGame()">Kirim Jawaban</button>
+ <p id="status" class="muted"></p>
+</section>
+<footer>Media pembelajaran dan pengumpulan data penelitian MISI PECAHAN.</footer>
+</main>
+<script>
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxEfNHKG91O9-Pzv3tuVHfPZVSVI7JOjkA1oVKQ4WwgNYlzu043k61aMgqTWhPUmN6G6g/exec";
+const missions = [
+["Detektif Informasi 1","Sebuah pita dibagi menjadi 8 bagian sama besar. Rani menggunakan 3 bagian. Berapa bagian pita yang digunakan dibandingkan seluruh pita?","3/8","Analisis informasi: jumlah seluruh bagian 8 dan bagian yang digunakan 3."],
+["Detektif Informasi 2","Dari 12 potong kue, 4 potong dimakan. Tuliskan pecahan yang menunjukkan bagian kue yang tersisa dalam bentuk paling sederhana.","2/3","Sisa 8 dari 12, sehingga 8/12 disederhanakan menjadi 2/3."],
+["Jaksa Matematika 1","Budi mengatakan 1/2 lebih kecil daripada 2/5 karena angka 1 lebih kecil dari 2. Apakah alasan Budi benar? Jelaskan.","Tidak","Penyebut berbeda; 1/2 = 5/10 dan 2/5 = 4/10, jadi 1/2 lebih besar."],
+["Jaksa Matematika 2","Siti menghitung 1/4 + 2/4 = 3/8. Apakah hasilnya benar? Jelaskan letak kesalahannya.","Salah; 3/4","Penyebut sama, jumlahkan pembilang saja: (1+2)/4 = 3/4."],
+["Pembukti Jawaban 1","Periksa pernyataan: 3/6 = 1/2. Apakah kedua pecahan senilai? Tunjukkan cara memeriksanya.","Ya","3/6 disederhanakan dengan membagi pembilang dan penyebut dengan 3 menjadi 1/2."],
+["Pembukti Jawaban 2","Andi menghitung 2/3 + 1/6 = 3/9. Periksa jawaban Andi dan tuliskan hasil yang benar beserta langkah pemeriksaannya.","5/6","Samakan penyebut: 2/3 = 4/6, lalu 4/6 + 1/6 = 5/6."]
+];
+let idx=0, answers=Array.from({length:6},()=>({a:"",r:""})), seconds=1800, interval;
+function startGame(){if(!document.getElementById('nama').value.trim()||!document.getElementById('kelas').value.trim()){alert('Isi nama dan kelas terlebih dahulu.');return}
+ document.getElementById('intro').classList.add('hidden');document.getElementById('game').classList.remove('hidden');render();interval=setInterval(()=>{seconds--;document.getElementById('timer').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');if(seconds<=0){clearInterval(interval);finish()}},1000)}
+function store(){answers[idx]={a:document.getElementById('answer').value,r:document.getElementById('reason').value}}
+function render(){document.getElementById('stage').textContent='Misi '+(idx+1)+' dari 6';document.getElementById('qtitle').textContent=missions[idx][0];document.getElementById('question').textContent=missions[idx][1];document.getElementById('answer').value=answers[idx].a;document.getElementById('reason').value=answers[idx].r;document.getElementById('prev').disabled=idx===0;document.getElementById('next').textContent=idx===5?'Selesai':'Misi berikutnya'}
+function move(d){store();if(d===1&&idx===5){finish();return}idx=Math.max(0,Math.min(5,idx+d));render()}
+function finish(){store();clearInterval(interval);document.getElementById('game').classList.add('hidden');document.getElementById('done').classList.remove('hidden');document.getElementById('summary').textContent='Jawaban untuk '+document.getElementById('nama').value+' sudah siap dikirim.'}
+async function submitGame(){const status=document.getElementById('status');if(SCRIPT_URL.startsWith('TEMPEL')){status.textContent='URL Apps Script belum dipasang pada file index.html.';return}
+ const payload={nama:document.getElementById('nama').value,kelas:document.getElementById('kelas').value,jawaban:answers.map(x=>x.a),alasan:answers.map(x=>x.r)};
+ try{await fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});status.textContent='Permintaan pengiriman sudah dilakukan. Periksa Google Sheets untuk memastikan data masuk.'}
+ catch(e){status.textContent='Pengiriman gagal: '+e.message}
+}
+</script></body></html>
